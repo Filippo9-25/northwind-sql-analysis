@@ -1,6 +1,9 @@
-# Analisi delle vendite con SQL — Northwind
+# Analisi delle vendite Northwind — SQL e Power BI
 
-Analisi delle vendite del database **Northwind** con **SQL Server (T-SQL)**: KPI di vendita, classifica e concentrazione dei clienti, quote per categoria e prodotto, andamento mensile e annuale, distribuzione statistica del valore degli ordini.
+Analisi delle vendite del database **Northwind** in due fasi:
+
+1. **Analisi con SQL Server (T-SQL)**: KPI di vendita, classifica e concentrazione dei clienti, quote per categoria e prodotto, andamento mensile e annuale, distribuzione statistica del valore degli ordini.
+2. **Dashboard interattiva in Power BI**: gli stessi risultati trasformati in uno strumento che un responsabile commerciale può consultare da solo, filtrando per anno.
 
 ## Obiettivo
 
@@ -23,15 +26,17 @@ Fatturato di riga = `PrezzoUnitario × Quantità × (1 − Sconto)`.
 ```
 northwind-sql-analysis/
 ├── README.md
-├── sql/
-│   ├── 00_vista_vendite.sql
-│   ├── 01_kpi_generali.sql
-│   ├── 02_classifica_clienti.sql
-│   ├── 03_quote_prodotti_categorie.sql
-│   ├── 04_andamento_mensile_annuale.sql
-│   ├── 05_distribuzione_ordini.sql
-│   └── 06_funzione_vendite_periodo.sql
-└── img/            (screenshot dei risultati)
+├── powerbi/
+│   ├── Northwind.pbix
+│   └── dashboard_panoramica.png
+└── sql/
+    ├── 00_vista_vendite.sql
+    ├── 01_kpi_generali.sql
+    ├── 02_classifica_clienti.sql
+    ├── 03_quote_prodotti_categorie.sql
+    ├── 04_andamento_mensile_annuale.sql
+    ├── 05_distribuzione_ordini.sql
+    └── 06_funzione_vendite_periodo.sql
 ```
 
 ## Analisi svolte
@@ -79,6 +84,51 @@ L'azienda è in forte crescita grazie a un aumento del numero di ordini, ma dipe
 
 Il dataset non contiene i costi dei prodotti, quindi l'analisi riguarda il fatturato e non i margini: prima di decidere su quali prodotti puntare o quali eliminare servirebbero i dati sui costi.
 
+## Dashboard Power BI
+
+![Dashboard Power BI - pagina Panoramica](powerbi/dashboard_panoramica.png)
+
+**Obiettivo:** rendere i risultati dell'analisi SQL consultabili da chi deve prendere decisioni, senza scrivere query.
+
+### Modello dei dati
+
+- **Schema a stella:** `OrderDetails` è la tabella dei fatti; `Orders`, `Customers`, `Products` e `Categories` sono le dimensioni.
+- **Tabella `Calendario`** creata in DAX, con una riga per ogni giorno, segnata come tabella data e collegata a `Orders[OrderDate]`.
+- **Preparazione in Power Query:** `OrderDate` conteneva anche l'orario, che impediva il collegamento con il calendario (gran parte del fatturato risultava "senza data"). La colonna è stata convertita in tipo Data.
+
+### Misure DAX principali
+
+```DAX
+Fatturato = SUMX(OrderDetails, OrderDetails[UnitPrice] * OrderDetails[Quantity] * (1 - OrderDetails[Discount]))
+
+Numero ordini = DISTINCTCOUNT(Orders[OrderID])
+
+Valore medio ordini = DIVIDE([Fatturato], [Numero ordini])
+
+-- Crescita rispetto all'anno precedente, calcolata solo su periodi confrontabili
+Var anno su anno % =
+VAR PrimaData = CALCULATE(MIN(Orders[OrderDate]), ALL(Calendario))
+VAR UltimaData = CALCULATE(MAX(Orders[OrderDate]), ALL(Calendario))
+VAR DateConfrontabili =
+    FILTER(VALUES(Calendario[Date]),
+           Calendario[Date] <= UltimaData && EDATE(Calendario[Date], -12) >= PrimaData)
+VAR Corrente = CALCULATE([Fatturato], DateConfrontabili)
+VAR Precedente = CALCULATE([Fatturato], SAMEPERIODLASTYEAR(DateConfrontabili))
+RETURN IF(ISBLANK(Corrente) || ISBLANK(Precedente), BLANK(), DIVIDE(Corrente - Precedente, Precedente))
+```
+
+### Pagine del report
+
+1. **Panoramica:** quattro KPI (fatturato, ordini, valore medio, crescita), andamento mensile con una linea per anno, fatturato per categoria, primi 5 clienti e un riquadro con i punti chiave. Il filtro per anno aggiorna tutta la pagina.
+2. **Dettaglio mensile:** matrice anno → mese con fatturato, crescita, numero di ordini e valore medio, più le note per leggere correttamente i numeri.
+
+### Scelte di analisi
+
+- **Confronti solo tra periodi omogenei.** I dati coprono da luglio 2014 a inizio maggio 2016. Un confronto ingenuo "anno contro anno" darebbe per il 2016 un **−28,55%** (4 mesi contro 12) e per il 2015 un **+196%** (12 mesi contro 6). La misura confronta invece solo le date presenti in entrambi gli anni: **+119,5% per il 2016** e **+59,1% per il 2015**, coerenti con l'analisi SQL.
+- **Mesi senza dati lasciati vuoti** invece di mostrare un fuorviante −100%.
+- **La scheda "Crescita annua" va letta con un anno selezionato** nel filtro: senza filtro riassume l'intero periodo confrontabile.
+- **Validazione:** totali e variazioni sono stati confrontati con i risultati delle query SQL (es. fatturato 1.266.354 €, 830 ordini, valore medio 1.526 €).
+
 ## Note sui dati
 
 - Il primo e l'ultimo anno sono parziali: i confronti annuali vanno letti con cautela.
@@ -89,6 +139,7 @@ Il dataset non contiene i costi dei prodotti, quindi l'analisi riguarda il fattu
 1. Installa SQL Server (anche la versione gratuita Express o Developer) e SQL Server Management Studio (SSMS).
 2. Crea il database Northwind (per esempio con lo script ufficiale `instnwnd.sql` di Microsoft, link sopra).
 3. Esegui i file della cartella `sql/` in ordine numerico, partendo da `00_vista_vendite.sql`.
+4. Per la dashboard apri `powerbi/Northwind.pbix` con Power BI Desktop (gratuito) e, se necessario, aggiorna l'origine dati con il nome del tuo server SQL (Home → Trasforma dati → Impostazioni origine dati).
 
 ## Autore
 
