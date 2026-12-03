@@ -27,11 +27,11 @@ Fatturato di riga = `PrezzoUnitario × Quantità × (1 − Sconto)`.
 ```
 northwind-sql-analysis/
 ├── README.md
-├── powerbi/
-│   ├── Northwind.pbix
-│   ├── dashboard_panoramica.png
-│   ├── dashboard_clienti.png
-│   └── dashboard_spedizioni.png
+├── Northwind.pbix                    (report Power BI)
+├── dashboard_panoramica.png          (screenshot delle 4 pagine)
+├── dashboard_dettaglio_mensile.png
+├── dashboard_clienti.png
+├── dashboard_spedizioni.png
 └── sql/
     ├── 00_vista_vendite.sql
     ├── 01_kpi_generali.sql
@@ -97,7 +97,7 @@ Il dataset non contiene i costi dei prodotti, quindi l'analisi riguarda il fattu
 
 ## Dashboard Power BI
 
-![Dashboard Power BI - pagina Panoramica](powerbi/dashboard_panoramica.png)
+![Dashboard Power BI - pagina Panoramica](dashboard_panoramica.png)
 
 **Obiettivo:** rendere i risultati dell'analisi SQL consultabili da chi deve prendere decisioni, senza scrivere query.
 
@@ -153,9 +153,11 @@ Ordini in ritardo = COUNTROWS(FILTER(Orders, NOT ISBLANK(Orders[ShippedDate])
 3. **Clienti:** clienti attivi, numero di clienti che fanno l'80% del fatturato, curva di Pareto (fatturato per cliente e quota cumulata) e tabella con le fasce ABC.
 4. **Spedizioni:** giorni medi di spedizione, percentuale di ordini in ritardo, costo medio del trasporto, ordini non spediti, andamento mensile dei tempi, ritardi per corriere e tabella per paese.
 
-![Dashboard Power BI - pagina Clienti](powerbi/dashboard_clienti.png)
+![Dashboard Power BI - pagina Dettaglio mensile](dashboard_dettaglio_mensile.png)
 
-![Dashboard Power BI - pagina Spedizioni](powerbi/dashboard_spedizioni.png)
+![Dashboard Power BI - pagina Clienti](dashboard_clienti.png)
+
+![Dashboard Power BI - pagina Spedizioni](dashboard_spedizioni.png)
 
 ### Scelte di analisi
 
@@ -175,7 +177,7 @@ Ordini in ritardo = COUNTROWS(FILTER(Orders, NOT ISBLANK(Orders[ShippedDate])
 1. Installa SQL Server (anche la versione gratuita Express o Developer) e SQL Server Management Studio (SSMS).
 2. Crea il database Northwind (per esempio con lo script ufficiale `instnwnd.sql` di Microsoft, link sopra).
 3. Esegui i file della cartella `sql/` in ordine numerico, partendo da `00_vista_vendite.sql`.
-4. Per la dashboard apri `powerbi/Northwind.pbix` con Power BI Desktop (gratuito) e, se necessario, aggiorna l'origine dati con il nome del tuo server SQL (Home → Trasforma dati → Impostazioni origine dati).
+4. Per la dashboard apri `Northwind.pbix` con Power BI Desktop (gratuito) e, se necessario, aggiorna l'origine dati con il nome del tuo server SQL (Home → Trasforma dati → Impostazioni origine dati).
 
 ## Autore
 
