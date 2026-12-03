@@ -2,8 +2,8 @@
 
 Analisi delle vendite del database **Northwind** in due fasi:
 
-1. **Analisi con SQL Server (T-SQL)**: KPI di vendita, classifica e concentrazione dei clienti, quote per categoria e prodotto, andamento mensile e annuale, distribuzione statistica del valore degli ordini.
-2. **Dashboard interattiva in Power BI**: gli stessi risultati trasformati in uno strumento che un responsabile commerciale può consultare da solo, filtrando per anno.
+1. **Analisi con SQL Server (T-SQL)**: KPI di vendita, classifica e concentrazione dei clienti, quote per categoria e prodotto, andamento mensile e annuale, distribuzione statistica del valore degli ordini, tempi di spedizione e ritardi.
+2. **Dashboard interattiva in Power BI** (4 pagine): gli stessi risultati trasformati in uno strumento che un responsabile commerciale può consultare da solo, filtrando per anno.
 
 ## Obiettivo
 
@@ -14,10 +14,11 @@ Rispondere ad alcune domande di business tipiche di un'azienda commerciale:
 3. Quali categorie e prodotti pesano di più sulle vendite?
 4. Come vanno le vendite mese su mese e anno su anno?
 5. Com'è fatto un ordine "tipico", e ci sono ordini anomali?
+6. Quanto ci mette l'azienda a spedire, quanti ordini arrivano in ritardo e quale corriere conviene?
 
 ## Dataset
 
-[Northwind](https://github.com/microsoft/sql-server-samples/tree/master/samples/databases/northwind-pubs) è un database di esempio di Microsoft che simula un'azienda di import-export alimentare. Nella versione usata qui gli ordini vanno da **luglio 2014 a maggio 2016** (830 ordini, 89 clienti). Lo script originale Microsoft ha le stesse tabelle con date 1996–1998: le query funzionano con entrambe le versioni. Tabelle usate: `Orders`, `[Order Details]`, `Customers`, `Products`, `Categories`.
+[Northwind](https://github.com/microsoft/sql-server-samples/tree/master/samples/databases/northwind-pubs) è un database di esempio di Microsoft che simula un'azienda di import-export alimentare. Nella versione usata qui gli ordini vanno da **luglio 2014 a maggio 2016** (830 ordini, 89 clienti). Lo script originale Microsoft ha le stesse tabelle con date 1996–1998: le query funzionano con entrambe le versioni. Tabelle usate: `Orders`, `[Order Details]`, `Customers`, `Products`, `Categories`, `Shippers`.
 
 Fatturato di riga = `PrezzoUnitario × Quantità × (1 − Sconto)`.
 
@@ -28,7 +29,9 @@ northwind-sql-analysis/
 ├── README.md
 ├── powerbi/
 │   ├── Northwind.pbix
-│   └── dashboard_panoramica.png
+│   ├── dashboard_panoramica.png
+│   ├── dashboard_clienti.png
+│   └── dashboard_spedizioni.png
 └── sql/
     ├── 00_vista_vendite.sql
     ├── 01_kpi_generali.sql
@@ -36,7 +39,8 @@ northwind-sql-analysis/
     ├── 03_quote_prodotti_categorie.sql
     ├── 04_andamento_mensile_annuale.sql
     ├── 05_distribuzione_ordini.sql
-    └── 06_funzione_vendite_periodo.sql
+    ├── 06_funzione_vendite_periodo.sql
+    └── 07_spedizioni.sql
 ```
 
 ## Analisi svolte
@@ -50,6 +54,7 @@ northwind-sql-analysis/
 | `04_andamento_mensile_annuale.sql` | Variazione mese su mese, anno su anno e totale da inizio anno | `LAG()`, `PARTITION BY`, totale progressivo |
 | `05_distribuzione_ordini.sql` | Media vs mediana, quartili, ordini anomali, fasce di valore | `PERCENTILE_CONT`, `STDEV`, regola di Tukey |
 | `06_funzione_vendite_periodo.sql` | Classifica clienti per un periodo qualsiasi | Funzione con valori di tabella (TVF) |
+| `07_spedizioni.sql` | Tempi di spedizione, ritardi e costo del trasporto per corriere | `DATEDIFF`, `CASE WHEN` dentro `SUM`, gestione dei `NULL` |
 
 ## Risultati principali
 
@@ -74,6 +79,11 @@ northwind-sql-analysis/
 - Gli ordini sotto i 1.000 € sono più della metà (51%) ma valgono solo il 16% del fatturato.
 - 59 ordini (7,1%) superano la soglia di Tukey di 4.029 €: non sono errori, ma ordini grandi da analizzare.
 
+**Spedizioni: pochi ritardi, differenze vere su tempi e costi**
+- Tempo medio tra ordine e spedizione: **8,5 giorni**. Gli ordini spediti dopo la data richiesta dal cliente sono **36 su 809 (4,45%)**; 21 ordini risultano ancora da spedire.
+- Federal Shipping è il corriere più veloce (7,5 giorni) e con meno ritardi (3,2%); Speedy Express il più economico (65 € di trasporto medio per ordine); United Package il più lento e il più caro (9,3 giorni, 94 €).
+- Le differenze nella percentuale di ritardi tra i corrieri **non sono statisticamente significative** (test chi quadrato, p = 0,52): con 8–16 ritardi per corriere potrebbero dipendere dal caso. La scelta del corriere va fatta su tempi e costi.
+
 ## Conclusioni
 
 L'azienda è in forte crescita grazie a un aumento del numero di ordini, ma dipende da pochi elementi: un prodotto (il Côte de Blaye) vale l'11% delle vendite, tre clienti il 25% e i grandi ordini quasi metà del fatturato. Le priorità suggerite sono:
@@ -81,6 +91,7 @@ L'azienda è in forte crescita grazie a un aumento del numero di ordini, ma dipe
 1. **Ridurre la dipendenza dal Côte de Blaye**, promuovendo altri prodotti della categoria Beverages.
 2. **Seguire con attenzione i tre clienti principali** e chi fa ordini sopra i 2.500 €, perché la perdita anche di uno solo avrebbe un impatto forte.
 3. **Capire da dove arrivano i nuovi ordini del 2016** (nuovi clienti o clienti esistenti che ordinano più spesso), per rendere la crescita stabile.
+4. **Rivedere l'uso di United Package**, il corriere più usato ma anche il più lento e il più caro, valutando di spostare parte degli ordini su Federal Shipping o Speedy Express.
 
 Il dataset non contiene i costi dei prodotti, quindi l'analisi riguarda il fatturato e non i margini: prima di decidere su quali prodotti puntare o quali eliminare servirebbero i dati sui costi.
 
@@ -92,7 +103,7 @@ Il dataset non contiene i costi dei prodotti, quindi l'analisi riguarda il fattu
 
 ### Modello dei dati
 
-- **Schema a stella:** `OrderDetails` è la tabella dei fatti; `Orders`, `Customers`, `Products` e `Categories` sono le dimensioni.
+- **Schema a stella:** `OrderDetails` è la tabella dei fatti; `Orders`, `Customers`, `Products`, `Categories` e `Shippers` sono le dimensioni (`Shippers` è collegata a `Orders` tramite `ShipVia`, che ha un nome diverso da `ShipperID` e va collegata a mano).
 - **Tabella `Calendario`** creata in DAX, con una riga per ogni giorno, segnata come tabella data e collegata a `Orders[OrderDate]`.
 - **Preparazione in Power Query:** `OrderDate` conteneva anche l'orario, che impediva il collegamento con il calendario (gran parte del fatturato risultava "senza data"). La colonna è stata convertita in tipo Data.
 
@@ -115,19 +126,44 @@ VAR DateConfrontabili =
 VAR Corrente = CALCULATE([Fatturato], DateConfrontabili)
 VAR Precedente = CALCULATE([Fatturato], SAMEPERIODLASTYEAR(DateConfrontabili))
 RETURN IF(ISBLANK(Corrente) || ISBLANK(Precedente), BLANK(), DIVIDE(Corrente - Precedente, Precedente))
+
+-- Pareto: quota di fatturato cumulata dei clienti che fatturano almeno quanto quello corrente
+Fatturato cumulato % =
+VAR FattCliente = [Fatturato]
+VAR Totale = CALCULATE([Fatturato], ALL(Customers))
+VAR Cumulato = SUMX(FILTER(ALL(Customers[CompanyName]), CALCULATE([Fatturato]) >= FattCliente),
+                    CALCULATE([Fatturato]))
+RETURN IF(ISBLANK(FattCliente), BLANK(), DIVIDE(Cumulato, Totale))
+
+Fascia ABC = SWITCH(TRUE(), ISBLANK([Fatturato]), BLANK(),
+                    [Fatturato cumulato %] <= 0.8, "A", [Fatturato cumulato %] <= 0.95, "B", "C")
+
+-- Spedizioni: si contano solo gli ordini già spediti
+Giorni medi spedizione = AVERAGEX(FILTER(Orders, NOT ISBLANK(Orders[ShippedDate])),
+                                  DATEDIFF(Orders[OrderDate], Orders[ShippedDate], DAY))
+
+Ordini in ritardo = COUNTROWS(FILTER(Orders, NOT ISBLANK(Orders[ShippedDate])
+                                     && Orders[ShippedDate] > Orders[RequiredDate]))
 ```
 
 ### Pagine del report
 
 1. **Panoramica:** quattro KPI (fatturato, ordini, valore medio, crescita), andamento mensile con una linea per anno, fatturato per categoria, primi 5 clienti e un riquadro con i punti chiave. Il filtro per anno aggiorna tutta la pagina.
 2. **Dettaglio mensile:** matrice anno → mese con fatturato, crescita, numero di ordini e valore medio, più le note per leggere correttamente i numeri.
+3. **Clienti:** clienti attivi, numero di clienti che fanno l'80% del fatturato, curva di Pareto (fatturato per cliente e quota cumulata) e tabella con le fasce ABC.
+4. **Spedizioni:** giorni medi di spedizione, percentuale di ordini in ritardo, costo medio del trasporto, ordini non spediti, andamento mensile dei tempi, ritardi per corriere e tabella per paese.
+
+![Dashboard Power BI - pagina Clienti](powerbi/dashboard_clienti.png)
+
+![Dashboard Power BI - pagina Spedizioni](powerbi/dashboard_spedizioni.png)
 
 ### Scelte di analisi
 
 - **Confronti solo tra periodi omogenei.** I dati coprono da luglio 2014 a inizio maggio 2016. Un confronto ingenuo "anno contro anno" darebbe per il 2016 un **−28,55%** (4 mesi contro 12) e per il 2015 un **+196%** (12 mesi contro 6). La misura confronta invece solo le date presenti in entrambi gli anni: **+119,5% per il 2016** e **+59,1% per il 2015**, coerenti con l'analisi SQL.
 - **Mesi senza dati lasciati vuoti** invece di mostrare un fuorviante −100%.
 - **La scheda "Crescita annua" va letta con un anno selezionato** nel filtro: senza filtro riassume l'intero periodo confrontabile.
-- **Validazione:** totali e variazioni sono stati confrontati con i risultati delle query SQL (es. fatturato 1.266.354 €, 830 ordini, valore medio 1.526 €).
+- **Ritardi e costi calcolati solo sugli ordini spediti.** Includere i 21 ordini non ancora spediti abbasserebbe artificialmente il costo medio del trasporto (80,63 € invece di 81,50 €).
+- **Validazione:** totali e variazioni sono stati confrontati con i risultati delle query SQL (es. fatturato 1.266.354 €, 830 ordini, valore medio 1.526 €, 33 clienti per l'80% del fatturato, 36 ordini in ritardo). Il controllo incrociato ha fatto emergere una differenza di un ordine nei ritardi, risolta verificando ordine per ordine.
 
 ## Note sui dati
 
